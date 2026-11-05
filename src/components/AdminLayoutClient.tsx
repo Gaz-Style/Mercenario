@@ -21,6 +21,7 @@ const moduleNames: Record<string, string> = {
   '/admin/ecommerce/productos': 'Catálogo & Stock',
   '/admin/ecommerce/clientes': 'Clientes & CRM',
   '/admin/marketing': 'Growth & Marketing',
+  '/admin/diagnosticos': 'Auditorías B2B & Diagnósticos',
   '/admin/ecommerce/configuracion': 'Ajustes de Tienda',
 };
 

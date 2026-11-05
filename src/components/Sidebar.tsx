@@ -18,7 +18,8 @@ import {
     ExternalLink,
     X,
     Package,
-    LineChart
+    LineChart,
+    ClipboardCheck
 } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -36,6 +37,7 @@ export const sidebarItems = [
     { name: 'Catálogo & Stock', href: '/admin/ecommerce/productos', icon: ShoppingBag },
     { name: 'Clientes & CRM', href: '/admin/ecommerce/clientes', icon: Users },
     { name: 'Growth & Marketing', href: '/admin/marketing', icon: LineChart },
+    { name: 'Auditorías B2B (IA)', href: '/admin/diagnosticos', icon: ClipboardCheck, badge: 'IA' },
     { name: 'Ajustes de Tienda', href: '/admin/ecommerce/configuracion', icon: Settings },
 ];
 

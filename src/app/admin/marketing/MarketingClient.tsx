@@ -349,7 +349,9 @@ export default function MarketingClient({ initialLeads }: { initialLeads: any[] 
                                                 </span>
                                             )}
                                         </div>
-                                        <p className="text-[11px] text-zinc-500 leading-relaxed">{lead.challenge}</p>
+                                        <p className="text-[11px] text-zinc-600 leading-relaxed whitespace-pre-line font-sans bg-zinc-50/80 p-3 rounded-lg border border-zinc-200/60 mt-1 max-h-56 overflow-y-auto">
+                                            {lead.challenge}
+                                        </p>
                                     </div>
                                     <div className="text-[10px] text-zinc-400 flex items-center gap-1 flex-shrink-0">
                                         <Calendar className="w-3 h-3" />
