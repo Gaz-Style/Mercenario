@@ -1,35 +1,55 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 
+export const dynamic = "force-dynamic";
+
 // GET /api/pulse
-// Endpoint seguro de telemetría para Mercenario Admin
-// Retorna métricas de uso del sistema actual
+// Keep-alive diario para mantener activo Supabase y telemetría segura para Mercenario Admin
 export async function GET(request: Request) {
     const authHeader = request.headers.get("authorization");
     const token = authHeader?.replace("Bearer ", "");
+    const userAgent = request.headers.get("user-agent") || "";
 
-    const isVercelCron = request.headers.get("x-vercel-cron") === "1";
+    const isVercelCron =
+        request.headers.get("x-vercel-cron") === "1" ||
+        userAgent.toLowerCase().includes("vercel-cron");
     const vercelCronToken = process.env.CRON_SECRET;
 
-    const isValidToken = 
-        (token && token === process.env.PULSE_SECRET_TOKEN) || 
-        (isVercelCron && (!vercelCronToken || token === vercelCronToken));
-
-    if (!isValidToken) {
-        return NextResponse.json(
-            { error: "Unauthorized" },
-            { status: 401 }
-        );
-    }
+    const isValidToken =
+        (token && token === process.env.PULSE_SECRET_TOKEN) ||
+        (isVercelCron && (!vercelCronToken || !token || token === vercelCronToken));
 
     try {
-        const supabase = await createClient();
+        const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+        const supabaseKey =
+            process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-        // Período actual (año-mes)
+        if (!supabaseUrl || !supabaseKey) {
+            return NextResponse.json(
+                { status: "misconfigured", error: "Missing Supabase env" },
+                { status: 500 }
+            );
+        }
+
+        const supabase = createSupabaseClient(supabaseUrl, supabaseKey);
         const now = new Date();
+
+        // Ping liviano garantizado a Postgres para evitar pausa por inactividad en Supabase Free
+        const { error: pingError } = await supabase
+            .from("crm_whatsapp_chats")
+            .select("id")
+            .limit(1);
+
+        if (!isValidToken) {
+            return NextResponse.json({
+                status: pingError ? "degraded" : "online",
+                keep_alive: !pingError,
+                timestamp: now.toISOString(),
+            });
+        }
+
         const period = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 
-        // Contar registros clave del sistema
         const [
             { count: clientsCount },
             { count: ordersCount },
@@ -42,6 +62,7 @@ export async function GET(request: Request) {
 
         return NextResponse.json({
             status: "online",
+            keep_alive: !pingError,
             period,
             timestamp: now.toISOString(),
             metrics: {
