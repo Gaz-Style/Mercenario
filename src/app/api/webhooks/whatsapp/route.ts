@@ -144,25 +144,37 @@ export async function POST(req: Request) {
 
                 if (token && phoneId) {
                   try {
-                    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+                    const reqOrigin = new URL(req.url).origin;
+                    const baseUrl =
+                      process.env.NEXT_PUBLIC_SITE_URL && !process.env.NEXT_PUBLIC_SITE_URL.includes('localhost')
+                        ? process.env.NEXT_PUBLIC_SITE_URL.replace('https://mercenario.cl', 'https://www.mercenario.cl')
+                        : reqOrigin.includes('localhost')
+                        ? 'https://www.mercenario.cl'
+                        : reqOrigin;
                     const targetVertical = chatData.vertical === 'retail' ? 'weke' : 'mercenario';
 
-                    const aiRes = await fetch(`${baseUrl}/api/assistant`, {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ message: content, vertical: targetVertical }),
-                    });
-
                     let replyText = '';
-                    if (aiRes.ok) {
-                      const aiData = await aiRes.json();
-                      replyText = aiData.reply;
+                    try {
+                      const aiRes = await fetch(`${baseUrl}/api/assistant`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ message: content, vertical: targetVertical }),
+                      });
 
-                      // Si el detector identificó un cambio de vertical, sincronizar en el chat
-                      if (aiData.vertical && (aiData.vertical === 'weke' ? 'retail' : 'general') !== chatData.vertical) {
-                        const newVert = aiData.vertical === 'weke' ? 'retail' : 'general';
-                        await supabase.from('crm_whatsapp_chats').update({ vertical: newVert }).eq('id', chatData.id);
+                      if (aiRes.ok) {
+                        const aiData = await aiRes.json();
+                        replyText = aiData.reply;
+
+                        // Si el detector identificó un cambio de vertical, sincronizar en el chat
+                        if (aiData.vertical && (aiData.vertical === 'weke' ? 'retail' : 'general') !== chatData.vertical) {
+                          const newVert = aiData.vertical === 'weke' ? 'retail' : 'general';
+                          await supabase.from('crm_whatsapp_chats').update({ vertical: newVert }).eq('id', chatData.id);
+                        }
+                      } else {
+                        console.error('Assistant HTTP error:', aiRes.status, await aiRes.text());
                       }
+                    } catch (assistantErr) {
+                      console.error('Assistant fetch error:', assistantErr);
                     }
 
                     if (!replyText) {
@@ -184,7 +196,7 @@ export async function POST(req: Request) {
 
                       // Enviar respuesta por WhatsApp vía Meta Cloud API
                       const cleanPhone = phoneNumber.replace(/\D/g, '');
-                      await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
+                      const waRes = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
                         method: 'POST',
                         headers: {
                           'Content-Type': 'application/json',
@@ -197,6 +209,9 @@ export async function POST(req: Request) {
                           text: { body: replyText },
                         }),
                       });
+                      if (!waRes.ok) {
+                        console.error('Meta WhatsApp send error:', waRes.status, await waRes.text());
+                      }
                     }
                   } catch (aiErr) {
                     console.error('Error generando respuesta RAC en Webhook:', aiErr);
